@@ -124,7 +124,7 @@ def test_pdf_images_text(pdf, tmp_path):
     assert pages(back) == 2
     assert run("pdf-extract-images", [pdf], tmp_path)
     [txt] = run("pdf-extract-text", [pdf], tmp_path)
-    assert "Página 4" in txt.read_text()
+    assert "Página 4" in txt.read_text(encoding="utf-8")
     [rep] = run("pdf-repair", [pdf], tmp_path)
     assert pages(rep) == 6
 

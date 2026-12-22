@@ -19,7 +19,7 @@ def _duration(path: Path) -> float:
     try:
         out = subprocess.run(
             [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
-            capture_output=True, text=True, timeout=30, **subprocess_kwargs(),
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, **subprocess_kwargs(),
         ).stdout.strip()
         return float(out)
     except (ValueError, subprocess.SubprocessError):
@@ -46,7 +46,7 @@ def run_ffmpeg(ctx, src: Path, args: list[str], dest: Path, duration: float | No
     cmd = [ffmpeg, "-hide_banner", "-nostdin", "-y", "-i", str(src), *args,
            "-progress", "pipe:1", "-nostats", str(dest)]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                            errors="replace", **subprocess_kwargs())
+                            encoding="utf-8", errors="replace", **subprocess_kwargs())
     tail: list[str] = []
     try:
         import threading
@@ -90,7 +90,7 @@ def _scale_args(height: str) -> list[str]:
 
 @tool("video-convert", "Converter vídeo", "media",
       "Converte vídeos entre MP4, MKV, WEBM e MOV.",
-      "video", badge="▶", requires=("ffmpeg",), options=[
+      "video", icon="clapperboard", requires=("ffmpeg",), options=[
           Option("fmt", "Formato", "choice", "mp4", choices=[
               ("mp4", "MP4 (H.264)"), ("mkv", "MKV (H.264)"), ("webm", "WEBM (VP9)"), ("mov", "MOV (H.264)")]),
           Option("quality", "Qualidade", "choice", "high", choices=QUALITY),
@@ -111,7 +111,7 @@ def video_convert(ctx, path, fmt, quality, height):
 
 @tool("video-compress", "Comprimir vídeo", "media",
       "Reduz o tamanho de vídeos (H.264/MP4), opcionalmente diminuindo a resolução.",
-      "video", badge="⇲", requires=("ffmpeg",), options=[
+      "video", icon="file-video-camera", requires=("ffmpeg",), options=[
           Option("quality", "Compressão", "choice", "medium", choices=[
               ("high", "Leve (qualidade alta)"), ("medium", "Recomendada"), ("low", "Forte (arquivo bem menor)")]),
           Option("height", "Resolução máxima", "choice", "1080", choices=HEIGHTS),
@@ -132,7 +132,7 @@ def video_compress(ctx, path, quality, height, remove_audio):
 
 @tool("video-cut", "Cortar vídeo ou áudio", "media",
       "Extrai um trecho do vídeo ou do áudio entre dois tempos.",
-      "audio", badge="⇹", requires=("ffmpeg",), options=[
+      "audio", icon="scissors", requires=("ffmpeg",), options=[
           Option("start", "Início", "str", "00:00:00", help=TIME_HELP),
           Option("end", "Fim", "str", "", help=TIME_HELP),
           Option("precise", "Corte preciso (recodifica, mais lento)", "bool", False),
@@ -152,7 +152,7 @@ def video_cut(ctx, path, start, end, precise):
 
 @tool("video-to-gif", "Vídeo para GIF", "media",
       "Transforma um trecho do vídeo em GIF animado com paleta otimizada.",
-      "video", badge="GIF", requires=("ffmpeg",), options=[
+      "video", icon="image-play", requires=("ffmpeg",), options=[
           Option("start", "Início", "str", "0", help=TIME_HELP),
           Option("duration", "Duração (s)", "float", 5.0, min=0.1, max=600),
           Option("fps", "Quadros por segundo", "int", 12, min=1, max=50),
@@ -179,7 +179,7 @@ AUDIO_FMTS = {
 
 @tool("audio-convert", "Extrair / converter áudio", "media",
       "Extrai o áudio de vídeos ou converte entre MP3, M4A, OGG, OPUS, FLAC e WAV.",
-      "audio", badge="♪", requires=("ffmpeg",), options=[
+      "audio", icon="audio-lines", requires=("ffmpeg",), options=[
           Option("fmt", "Formato", "choice", "mp3", choices=[(k, k.upper()) for k in AUDIO_FMTS]),
       ])
 def audio_convert(ctx, path, fmt):

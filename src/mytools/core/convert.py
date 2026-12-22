@@ -23,7 +23,7 @@ def _lo_workdir(soffice: str) -> Path:
 
 @tool("office-to-pdf", "Office para PDF", "convert",
       "Converte Word, Excel, PowerPoint, ODT, RTF e TXT em PDF (usa o LibreOffice).",
-      "office", badge="W→", requires=("soffice",))
+      "office", icon="file-output", requires=("soffice",))
 def office_to_pdf(ctx, path):
     soffice = find_program("soffice")
     work = _lo_workdir(soffice)
@@ -33,7 +33,8 @@ def office_to_pdf(ctx, path):
         ctx.progress(0.2, "Convertendo com LibreOffice…")
         cmd = [soffice, f"-env:UserInstallation={(work / 'profile').as_uri()}",
                "--headless", "--norestore", "--convert-to", "pdf", "--outdir", str(work), str(src)]
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **subprocess_kwargs())
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                encoding="utf-8", errors="replace", **subprocess_kwargs())
         while True:
             try:
                 out, _ = proc.communicate(timeout=0.5)
@@ -54,7 +55,7 @@ def office_to_pdf(ctx, path):
 
 @tool("pdf-to-word", "PDF para Word", "convert",
       "Converte PDF em DOCX editável. Funciona melhor com PDFs digitais (não escaneados).",
-      "pdf", badge="→W", options=[
+      "pdf", icon="file-pen-line", options=[
           Option("pages", "Páginas", "pages", "", help="Ex: 1-5 (vazio = todas)"),
       ])
 def pdf_to_word(ctx, path, pages):
@@ -81,7 +82,7 @@ def pdf_to_word(ctx, path, pages):
 
 @tool("pdf-to-excel", "PDF para Excel", "convert",
       "Detecta tabelas no PDF e salva cada uma em uma aba de planilha XLSX.",
-      "pdf", badge="→X", options=[
+      "pdf", icon="file-spreadsheet", options=[
           Option("pages", "Páginas", "pages", "", help="Ex: 1-5 (vazio = todas)"),
       ])
 def pdf_to_excel(ctx, path, pages):

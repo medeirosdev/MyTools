@@ -5,16 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QAbstractSpinBox, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
     QFormLayout, QHBoxLayout, QLabel, QLayout, QLineEdit, QListWidget, QListWidgetItem, QPushButton,
     QSpinBox, QVBoxLayout, QWidget,
 )
 
-from ..registry import Option
+from ..registry import AUDIO_EXTS, IMAGE_EXTS, VIDEO_EXTS, Option
 from ..utils import human_size
-from .theme import ACCENT, MUTED
+from .theme import ACCENT, MUTED, TEXT
 
 
 class FlowLayout(QLayout):
@@ -75,21 +75,108 @@ class FlowLayout(QLayout):
         return y + line - rect.y() + m.bottom()
 
 
+THUMB = 44
+
+
+def _thumbnail(path: Path) -> QPixmap | None:
+    """Small preview: first page of a PDF or the image itself."""
+    ext = path.suffix.lower()
+    try:
+        if ext == ".pdf":
+            import pymupdf
+
+            with pymupdf.open(path) as doc:
+                if doc.needs_pass or not doc.page_count:
+                    return None
+                page = doc[0]
+                zoom = THUMB * 2 / max(page.rect.width, page.rect.height)
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
+                img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888).copy()
+        elif ext in IMAGE_EXTS:
+            from PIL import Image, ImageOps
+
+            with Image.open(path) as im:
+                im.draft("RGB", (THUMB * 2, THUMB * 2))
+                im = ImageOps.exif_transpose(im)
+                im.thumbnail((THUMB * 2, THUMB * 2))
+                im = im.convert("RGBA")
+                img = QImage(im.tobytes("raw", "RGBA"), im.width, im.height, im.width * 4,
+                             QImage.Format_RGBA8888).copy()
+        else:
+            return None
+    except Exception:  # noqa: BLE001 - a preview is optional
+        return None
+    return _framed(QPixmap.fromImage(img))
+
+
+def _framed(pm: QPixmap) -> QPixmap:
+    """Center a preview on a rounded square tile."""
+    dpr = 2.0
+    out = QPixmap(THUMB * 2, THUMB * 2)
+    out.fill(Qt.transparent)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.SmoothPixmapTransform)
+    path = QPainterPath()
+    path.addRoundedRect(QRectF(0, 0, out.width(), out.height()), 14, 14)
+    p.setClipPath(path)
+    p.fillRect(out.rect(), QColor("#2c2e36"))
+    scaled = pm.scaled(out.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    p.drawPixmap((out.width() - scaled.width()) // 2, (out.height() - scaled.height()) // 2, scaled)
+    p.end()
+    out.setDevicePixelRatio(dpr)
+    return out
+
+
+def _type_icon(path: Path) -> QIcon:
+    from .icons import pixmap
+
+    ext = path.suffix.lower()
+    name = ("file-text" if ext == ".pdf" else "image" if ext in IMAGE_EXTS else
+            "film" if ext in VIDEO_EXTS else "music" if ext in AUDIO_EXTS else "file")
+    tile = QPixmap(THUMB * 2, THUMB * 2)
+    tile.fill(Qt.transparent)
+    p = QPainter(tile)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setBrush(QColor("#2c2e36"))
+    p.setPen(Qt.NoPen)
+    p.drawRoundedRect(QRectF(0, 0, tile.width(), tile.height()), 14, 14)
+    glyph = pixmap(name, MUTED, 22)
+    p.drawPixmap(QRectF(tile.width() / 2 - 22, tile.height() / 2 - 22, 44, 44), glyph, QRectF(glyph.rect()))
+    p.end()
+    tile.setDevicePixelRatio(2.0)
+    return QIcon(tile)
+
+
 class FileList(QListWidget):
-    """Drag-and-drop file list; items can be reordered by dragging."""
+    """Drag-and-drop file list with previews; items can be reordered by dragging."""
 
     changed = Signal()
+    browse = Signal()
 
     def __init__(self, extensions: list[str], multiple: bool, parent=None):
         super().__init__(parent)
+        self.setObjectName("Files")
         self.extensions = [e.lower() for e in extensions]
         self.multiple = multiple
         self.setAcceptDrops(True)
         self.setDragDropMode(QAbstractItemView.InternalMove)
         self.setDefaultDropAction(Qt.MoveAction)
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self.setMinimumHeight(220)
+        self.setIconSize(QSize(THUMB, THUMB))
+        self.setSpacing(1)
+        self.setMinimumHeight(240)
         self.model().rowsMoved.connect(lambda *a: self.changed.emit())
+
+        from .icons import icon
+
+        self.drop_btn = QPushButton("  Selecionar arquivos", self.viewport())
+        self.drop_btn.setObjectName("DropButton")
+        self.drop_btn.setIcon(icon("plus", "#ffffff", 18))
+        self.drop_btn.setCursor(Qt.PointingHandCursor)
+        self.drop_btn.clicked.connect(self.browse.emit)
+        self.changed.connect(self._refresh_empty)
+        self._refresh_empty()
 
     def paths(self) -> list[Path]:
         return [Path(self.item(i).data(Qt.UserRole)) for i in range(self.count())]
@@ -104,9 +191,11 @@ class FileList(QListWidget):
                 self.clear()
                 existing.clear()
             size = human_size(p.stat().st_size) if p.exists() else ""
-            item = QListWidgetItem(f"{p.name}    ·  {size}")
+            item = QListWidgetItem(f"{p.name}\n{size}  ·  {p.parent}")
             item.setData(Qt.UserRole, str(p))
             item.setToolTip(str(p))
+            thumb = _thumbnail(p)
+            item.setIcon(QIcon(thumb) if thumb else _type_icon(p))
             self.addItem(item)
             existing.add(str(p))
             added += 1
@@ -116,7 +205,7 @@ class FileList(QListWidget):
         return added
 
     def _expand(self, paths):
-        for p in map(Path, paths):
+        for p in (Path(x).expanduser().resolve() for x in paths):
             if p.is_dir():
                 yield from sorted(f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in self.extensions)
             elif p.is_file() and p.suffix.lower() in self.extensions:
@@ -125,6 +214,10 @@ class FileList(QListWidget):
     def remove_selected(self):
         for item in self.selectedItems():
             self.takeItem(self.row(item))
+        self.changed.emit()
+
+    def clear_all(self):
+        self.clear()
         self.changed.emit()
 
     def move_selected(self, delta: int):
@@ -137,11 +230,38 @@ class FileList(QListWidget):
                 item.setSelected(True)
         self.changed.emit()
 
+    def _set_prop(self, name, value):
+        if self.property(name) != value:
+            self.setProperty(name, value)
+            self.style().unpolish(self)
+            self.style().polish(self)
+
+    def _refresh_empty(self):
+        empty = self.count() == 0
+        self._set_prop("filled", not empty)
+        self.drop_btn.setVisible(empty)
+        self._place_button()
+        self.viewport().update()
+
+    def _place_button(self):
+        vp = self.viewport().rect()
+        self.drop_btn.adjustSize()
+        self.drop_btn.move((vp.width() - self.drop_btn.width()) // 2, vp.height() // 2 + 26)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._place_button()
+
     def dragEnterEvent(self, e):
         if e.mimeData().hasUrls():
+            self._set_prop("dragging", True)
             e.acceptProposedAction()
         else:
             super().dragEnterEvent(e)
+
+    def dragLeaveEvent(self, e):
+        self._set_prop("dragging", False)
+        super().dragLeaveEvent(e)
 
     def dragMoveEvent(self, e):
         if e.mimeData().hasUrls():
@@ -150,6 +270,7 @@ class FileList(QListWidget):
             super().dragMoveEvent(e)
 
     def dropEvent(self, e):
+        self._set_prop("dragging", False)
         if e.mimeData().hasUrls():
             self.add_paths(u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile())
             e.acceptProposedAction()
@@ -158,16 +279,33 @@ class FileList(QListWidget):
 
     def paintEvent(self, e):
         super().paintEvent(e)
-        if self.count() == 0:
-            p = QPainter(self.viewport())
-            p.setPen(QColor(MUTED))
-            f = p.font()
-            f.setPointSize(12)
-            p.setFont(f)
-            what = "os arquivos" if self.multiple else "o arquivo"
-            text = f"Arraste {what} aqui\nou clique em “Adicionar”\n\n{' '.join(self.extensions[:8])}"
-            p.drawText(self.viewport().rect(), Qt.AlignCenter, text)
-            p.end()
+        if self.count():
+            return
+        from .icons import pixmap
+
+        p = QPainter(self.viewport())
+        p.setRenderHint(QPainter.Antialiasing)
+        vp = self.viewport().rect()
+        cx, cy = vp.width() / 2, vp.height() / 2
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#2c2e36"))
+        p.drawEllipse(QPointF(cx, cy - 74), 34, 34)
+        glyph = pixmap("upload", "#c9cad1", 30, 1.8)
+        p.drawPixmap(QRectF(cx - 15, cy - 89, 30, 30), glyph, QRectF(glyph.rect()))
+        f = p.font()
+        f.setPointSizeF(12.5)
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(QColor(TEXT))
+        what = "os arquivos" if self.multiple else "o arquivo"
+        p.drawText(QRectF(0, cy - 30, vp.width(), 24), Qt.AlignCenter, f"Arraste {what} aqui")
+        f.setBold(False)
+        f.setPointSizeF(9.5)
+        p.setFont(f)
+        p.setPen(QColor(MUTED))
+        exts = " ".join(e.lstrip(".").upper() for e in self.extensions[:9])
+        p.drawText(QRectF(0, cy - 6, vp.width(), 22), Qt.AlignCenter, exts)
+        p.end()
 
 
 class ColorField(QWidget):

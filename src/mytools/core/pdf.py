@@ -46,7 +46,7 @@ def _straighten(page: pymupdf.Page) -> None:
 
 @tool("pdf-merge", "Juntar PDF", "pdf",
       "Combina vários PDFs em um único arquivo, na ordem da lista.",
-      "pdf", mode="combine", min_files=2, badge="+")
+      "pdf", mode="combine", min_files=2, icon="merge")
 def merge(ctx, paths):
     out = pymupdf.open()
     for i, p in enumerate(paths):
@@ -61,7 +61,7 @@ def merge(ctx, paths):
 
 @tool("pdf-split", "Dividir PDF", "pdf",
       "Separa um PDF em vários: página a página, por intervalos ou a cada N páginas.",
-      "pdf", badge="÷", options=[
+      "pdf", icon="split", options=[
           Option("mode", "Modo", "choice", "pages", choices=[
               ("pages", "Uma página por arquivo"),
               ("ranges", "Por intervalos"),
@@ -98,7 +98,7 @@ def split(ctx, path, mode, ranges, every):
 
 @tool("pdf-extract", "Extrair / reordenar páginas", "pdf",
       "Cria um PDF só com as páginas escolhidas, na ordem em que você digitar (pode repetir).",
-      "pdf", badge="⇅", options=[
+      "pdf", icon="arrow-down-up", options=[
           Option("pages", "Páginas", "pages", "", help="Ex: 3, 1, 2, 5-8, 4"),
       ])
 def extract(ctx, path, pages):
@@ -112,7 +112,7 @@ def extract(ctx, path, pages):
 
 @tool("pdf-delete", "Excluir páginas", "pdf",
       "Remove as páginas escolhidas do PDF.",
-      "pdf", badge="✕", options=[
+      "pdf", icon="file-x", options=[
           Option("pages", "Páginas a remover", "pages", "", help="Ex: 2, 5-7, fim"),
       ])
 def delete(ctx, path, pages):
@@ -130,7 +130,7 @@ def delete(ctx, path, pages):
 
 @tool("pdf-rotate", "Girar PDF", "pdf",
       "Gira todas as páginas ou só as escolhidas.",
-      "pdf", badge="↻", options=[
+      "pdf", icon="rotate-cw", options=[
           Option("angle", "Ângulo", "choice", "90", choices=[
               ("90", "90° horário"), ("180", "180°"), ("270", "90° anti-horário")]),
           Option("pages", "Páginas", "pages", "", help=PAGES_HELP),
@@ -147,7 +147,7 @@ def rotate(ctx, path, angle, pages):
 
 @tool("pdf-crop", "Recortar margens do PDF", "pdf",
       "Corta as margens das páginas (em milímetros).",
-      "pdf", badge="✂", options=[
+      "pdf", icon="frame", options=[
           Option("top", "Topo (mm)", "float", 10.0, min=0, max=500),
           Option("bottom", "Base (mm)", "float", 10.0, min=0, max=500),
           Option("left", "Esquerda (mm)", "float", 10.0, min=0, max=500),
@@ -180,7 +180,7 @@ COMPRESS_LEVELS = {
 
 @tool("pdf-compress", "Comprimir PDF", "pdf",
       "Reduz o tamanho do PDF recomprimindo imagens e limpando dados não usados.",
-      "pdf", badge="⇲", options=[
+      "pdf", icon="shrink", options=[
           Option("level", "Compressão", "choice", "medium", choices=[
               ("low", "Leve (sem perda de qualidade)"),
               ("medium", "Recomendada (imagens a 150 dpi)"),
@@ -215,7 +215,7 @@ def compress(ctx, path, level, grayscale):
 
 @tool("pdf-repair", "Reparar PDF", "pdf",
       "Tenta recuperar PDFs corrompidos ou que não abrem direito.",
-      "pdf", badge="✚")
+      "pdf", icon="wrench")
 def repair(ctx, path):
     dest = ctx.out(f"{path.stem}_reparado", ".pdf")
     try:
@@ -238,7 +238,7 @@ def repair(ctx, path):
 
 @tool("pdf-protect", "Proteger PDF", "pdf",
       "Adiciona senha ao PDF (criptografia AES-256).",
-      "pdf", badge="•••", options=[
+      "pdf", icon="lock", options=[
           Option("password", "Senha", "password", ""),
           Option("allow_print", "Permitir impressão", "bool", True),
           Option("allow_copy", "Permitir copiar texto", "bool", True),
@@ -263,7 +263,7 @@ def protect(ctx, path, password, allow_print, allow_copy, allow_edit):
 
 @tool("pdf-unlock", "Desbloquear PDF", "pdf",
       "Remove a senha e as restrições de um PDF (você precisa saber a senha, se houver).",
-      "pdf", badge="⊘", options=[
+      "pdf", icon="lock-open", options=[
           Option("password", "Senha atual", "password", "", help="Deixe vazio se o PDF abre sem senha"),
       ])
 def unlock(ctx, path, password):
@@ -280,7 +280,7 @@ COLOR_CHOICES = [("#808080", "Cinza"), ("#e5322d", "Vermelho"), ("#1f5fbf", "Azu
 
 @tool("pdf-watermark", "Marca d'água", "pdf",
       "Escreve um texto semitransparente sobre as páginas.",
-      "pdf", badge="≋", options=[
+      "pdf", icon="stamp", options=[
           Option("text", "Texto", "str", "CONFIDENCIAL"),
           Option("fontsize", "Tamanho da fonte", "int", 60, min=6, max=400),
           Option("opacity", "Opacidade (%)", "int", 25, min=1, max=100),
@@ -327,7 +327,7 @@ def _frange(start, stop, step):
 
 @tool("pdf-page-numbers", "Numerar páginas", "pdf",
       "Adiciona números de página no rodapé ou no topo.",
-      "pdf", badge="#", options=[
+      "pdf", icon="list-ordered", options=[
           Option("position", "Posição", "choice", "bottom-center", choices=[
               ("bottom-center", "Rodapé, centro"), ("bottom-right", "Rodapé, direita"),
               ("bottom-left", "Rodapé, esquerda"), ("top-center", "Topo, centro"),
@@ -366,7 +366,7 @@ def page_numbers(ctx, path, position, fmt, start, skip_first, fontsize, margin, 
 
 @tool("pdf-to-image", "PDF para imagem", "pdf",
       "Converte cada página em uma imagem PNG ou JPG.",
-      "pdf", badge="▣", options=[
+      "pdf", icon="file-image", options=[
           Option("fmt", "Formato", "choice", "png", choices=[("png", "PNG"), ("jpg", "JPG"), ("webp", "WEBP")]),
           Option("dpi", "Resolução (DPI)", "int", 150, min=36, max=1200),
           Option("pages", "Páginas", "pages", "", help=PAGES_HELP),
@@ -391,7 +391,7 @@ def to_image(ctx, path, fmt, dpi, pages):
 
 @tool("image-to-pdf", "Imagem para PDF", "pdf",
       "Junta imagens (JPG, PNG, WEBP…) em um PDF, uma por página, na ordem da lista.",
-      "image", mode="combine", badge="⇢", options=[
+      "image", mode="combine", icon="images", options=[
           Option("page_size", "Tamanho da página", "choice", "fit", choices=[
               ("fit", "Igual à imagem"), ("a4", "A4 (orientação automática)"),
               ("a4p", "A4 retrato"), ("letter", "Carta (orientação automática)")]),
@@ -435,7 +435,7 @@ def _image_for_pdf(path: Path) -> tuple[bytes, tuple[int, int]]:
 
 @tool("pdf-extract-images", "Extrair imagens do PDF", "pdf",
       "Salva todas as imagens embutidas no PDF em seus formatos originais.",
-      "pdf", badge="⇪", options=[
+      "pdf", icon="image-down", options=[
           Option("min_size", "Ignorar menores que (px)", "int", 50, min=0, max=5000),
       ])
 def extract_images(ctx, path, min_size):
@@ -462,7 +462,7 @@ def extract_images(ctx, path, min_size):
 
 @tool("pdf-extract-text", "Extrair texto do PDF", "pdf",
       "Salva todo o texto do PDF em um arquivo .txt.",
-      "pdf", badge="T")
+      "pdf", icon="file-text")
 def extract_text(ctx, path):
     with _open(path) as doc:
         parts = []

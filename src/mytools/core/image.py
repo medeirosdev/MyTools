@@ -85,7 +85,7 @@ def save_image(im: Image.Image, dest: Path, pil_format: str, quality: int = 90,
 
 @tool("image-resize", "Redimensionar imagem", "image",
       "Muda o tamanho por porcentagem, largura, altura ou para caber em uma caixa.",
-      "image", badge="⤡", options=[
+      "image", icon="scaling", options=[
           Option("mode", "Modo", "choice", "percent", choices=[
               ("percent", "Porcentagem"), ("width", "Largura (mantém proporção)"),
               ("height", "Altura (mantém proporção)"), ("fit", "Caber em L × A (mantém proporção)"),
@@ -134,7 +134,7 @@ def aspect_value(aspect: str) -> float | None:
 
 @tool("image-crop", "Recortar imagem", "image",
       "Recorta uma área escolhida, centraliza numa proporção (1:1, 16:9…) ou remove bordas automaticamente.",
-      "image", badge="✂", hint="crop", options=[
+      "image", icon="crop", hint="crop", options=[
           Option("mode", "Modo", "choice", "area", choices=[
               ("area", "Área (selecione na imagem)"), ("aspect", "Centralizar na proporção"),
               ("trim", "Remover bordas lisas automaticamente")]),
@@ -186,7 +186,7 @@ def _trim_box(im: Image.Image, tolerance: int):
 
 @tool("image-convert", "Converter imagem", "image",
       "Converte entre PNG, JPG, WEBP, AVIF, BMP, TIFF, GIF e ICO.",
-      "image", badge="⇄", options=[
+      "image", icon="repeat-2", options=[
           Option("fmt", "Converter para", "choice", "jpg", choices=FORMAT_CHOICES),
           Option("quality", "Qualidade", "int", 90, min=1, max=100, show_if=("fmt", ("jpg", "webp", "avif"))),
           Option("background", "Fundo para transparência", "color", "#ffffff", show_if=("fmt", ("jpg", "bmp"))),
@@ -202,7 +202,7 @@ def convert(ctx, path, fmt, quality, background):
 
 @tool("image-compress", "Comprimir imagem", "image",
       "Reduz o tamanho do arquivo ajustando qualidade, dimensões e formato.",
-      "image", badge="⇲", options=[
+      "image", icon="minimize-2", options=[
           Option("quality", "Qualidade (JPG/WEBP/AVIF)", "int", 75, min=1, max=100),
           Option("max_side", "Lado máximo (px, 0 = manter)", "int", 0, min=0, max=50000),
           Option("fmt", "Formato de saída", "choice", "keep", choices=[
@@ -224,7 +224,7 @@ def compress(ctx, path, quality, max_side, fmt, png_colors):
 
 @tool("image-rotate", "Girar / espelhar imagem", "image",
       "Gira em 90°/180° ou espelha horizontal e verticalmente.",
-      "image", badge="↻", options=[
+      "image", icon="flip-horizontal-2", options=[
           Option("action", "Ação", "choice", "cw", choices=[
               ("cw", "Girar 90° horário"), ("ccw", "Girar 90° anti-horário"), ("180", "Girar 180°"),
               ("flip_h", "Espelhar horizontal"), ("flip_v", "Espelhar vertical")]),
@@ -244,7 +244,7 @@ def rotate(ctx, path, action):
 
 @tool("image-strip-metadata", "Remover metadados (EXIF)", "image",
       "Apaga dados de câmera, GPS e data das fotos, sem alterar a imagem.",
-      "image", badge="⌀")
+      "image", icon="eraser")
 def strip_metadata(ctx, path):
     im = open_image(path)
     pil_fmt, ext = _format_for(path, "keep")
@@ -309,7 +309,7 @@ def _prepare_ai_env() -> Path:
 
 @tool("image-remove-bg", "Remover fundo", "image",
       "Remove o fundo da imagem com IA (roda no seu computador; o modelo é baixado no primeiro uso).",
-      "image", badge="✦", options=[
+      "image", icon="wand-sparkles", options=[
           Option("model", "Modelo", "choice", "isnet-general-use", choices=BG_MODELS),
           Option("background", "Novo fundo", "choice", "transparent", choices=[
               ("transparent", "Transparente (PNG)"), ("white", "Branco"), ("black", "Preto"), ("color", "Cor personalizada")]),

@@ -23,10 +23,17 @@ CATEGORIES: dict[str, str] = {
 }
 
 CATEGORY_COLORS: dict[str, str] = {
-    "pdf": "#e5322d",
-    "image": "#2d8ce5",
-    "convert": "#8a4be5",
-    "media": "#e5952d",
+    "pdf": "#ef4444",
+    "image": "#3b82f6",
+    "convert": "#a855f7",
+    "media": "#f59e0b",
+}
+
+CATEGORY_ICONS: dict[str, str] = {
+    "pdf": "file-text",
+    "image": "image",
+    "convert": "arrow-right-left",
+    "media": "film",
 }
 
 IMAGE_EXTS = [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".ico", ".avif"]
@@ -103,7 +110,7 @@ class Tool:
     mode: str = "each"  # each | combine
     options: list[Option] = field(default_factory=list)
     min_files: int = 1
-    badge: str = ""
+    icon: str = "file"
     hint: str | None = None
     requires: tuple[str, ...] = ()
 
@@ -128,7 +135,7 @@ def tool(
     mode: str = "each",
     options: Iterable[Option] = (),
     min_files: int = 1,
-    badge: str = "",
+    icon: str = "file",
     hint: str | None = None,
     requires: Iterable[str] = (),
 ):
@@ -143,7 +150,7 @@ def tool(
             mode=mode,
             options=list(options),
             min_files=min_files,
-            badge=badge or name[:2].upper(),
+            icon=icon,
             hint=hint,
             requires=tuple(requires),
         )
