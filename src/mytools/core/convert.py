@@ -133,3 +133,135 @@ def _cell(value):
     if _BR_NUMBER.match(compact):
         return float(compact.replace(".", "").replace(",", "."))
     return text
+
+
+# ------------------------------------------------------------------ more formats
+
+@tool("svg-convert", "SVG para PNG / JPG / PDF", "convert",
+      "Converte desenhos vetoriais SVG em imagem (na resolução que quiser) ou em PDF.",
+      "svg", icon="shapes", options=[
+          Option("fmt", "Converter para", "choice", "png", choices=[
+              ("png", "PNG (fundo transparente)"), ("jpg", "JPG"), ("webp", "WEBP"), ("pdf", "PDF")]),
+          Option("width", "Largura (px, 0 = original)", "int", 0, min=0, max=20000, show_if=("fmt", ("png", "jpg", "webp"))),
+      ])
+def svg_convert(ctx, path, fmt, width):
+    try:
+        doc = pymupdf.open(path)
+    except Exception as e:  # noqa: BLE001
+        raise ToolError(f"Não foi possível ler o SVG {path.name}: {e}") from e
+    with doc:
+        if fmt == "pdf":
+            dest = ctx.out(path.stem, ".pdf")
+            with pymupdf.open("pdf", doc.convert_to_pdf()) as pdf:
+                pdf.save(dest, garbage=3, deflate=True)
+            return [dest]
+        page = doc[0]
+        zoom = width / page.rect.width if width else 1.0
+        pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=fmt == "png")
+        from PIL import Image
+
+        mode = "RGBA" if pix.alpha else "RGB"
+        img = Image.frombytes(mode, (pix.width, pix.height), pix.samples)
+    from .image import FORMATS, save_image
+
+    pil_fmt, ext = FORMATS[fmt]
+    dest = ctx.out(path.stem, ext)
+    save_image(img, dest, pil_fmt, quality=93)
+    return [dest]
+
+
+def _html_for(path: Path) -> str:
+    import html
+
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if path.suffix.lower() in (".html", ".htm"):
+        return text
+    return ("<pre style='white-space: pre-wrap; font-family: monospace; font-size: 10pt;'>"
+            f"{html.escape(text)}</pre>")
+
+
+@tool("html-to-pdf", "HTML / TXT para PDF", "convert",
+      "Converte páginas HTML salvas, arquivos de texto e Markdown em PDF.",
+      "html", icon="file-code-2", options=[
+          Option("paper", "Papel", "choice", "a4", choices=[("a4", "A4"), ("letter", "Carta"), ("a5", "A5")]),
+          Option("margin", "Margem (mm)", "float", 18.0, min=0, max=60),
+      ])
+def html_to_pdf(ctx, path, paper, margin):
+    from ..core.pdf import MM
+
+    dest = ctx.out(path.stem, ".pdf")
+    try:
+        story = pymupdf.Story(html=_html_for(path), archive=str(path.parent))
+        mediabox = pymupdf.paper_rect(paper)
+        where = mediabox + (margin * MM, margin * MM, -margin * MM, -margin * MM)
+        writer = pymupdf.DocumentWriter(str(dest))
+        more, pages = True, 0
+        while more:
+            ctx.check()
+            device = writer.begin_page(mediabox)
+            more, _ = story.place(where)
+            story.draw(device)
+            writer.end_page()
+            pages += 1
+            if pages > 5000:
+                break
+        writer.close()
+    except Exception as e:  # noqa: BLE001
+        dest.unlink(missing_ok=True)
+        raise ToolError(f"Falha ao converter {path.name}: {e}") from e
+    ctx.log(f"{path.name}: {pages} página(s)")
+    return [dest]
+
+
+@tool("ebook-to-pdf", "E-book para PDF", "convert",
+      "Converte EPUB, MOBI, FB2, XPS e CBZ (quadrinhos) em PDF.",
+      "ebook", icon="book-open", options=[
+          Option("paper", "Tamanho da página", "choice", "a5", choices=[("a5", "A5 (livro)"), ("a4", "A4"), ("letter", "Carta")]),
+      ])
+def ebook_to_pdf(ctx, path, paper):
+    try:
+        doc = pymupdf.open(path)
+    except Exception as e:  # noqa: BLE001
+        raise ToolError(f"Não foi possível abrir {path.name}: {e}") from e
+    with doc:
+        if doc.is_reflowable:
+            doc.layout(rect=pymupdf.paper_rect(paper), fontsize=11)
+        ctx.progress(0.3, "Convertendo…")
+        data = doc.convert_to_pdf()
+    dest = ctx.out(path.stem, ".pdf")
+    with pymupdf.open("pdf", data) as pdf:
+        pdf.save(dest, garbage=3, deflate=True)
+        ctx.log(f"{path.name}: {pdf.page_count} página(s)")
+    return [dest]
+
+
+@tool("pdf-to-pptx", "PDF para PowerPoint", "convert",
+      "Transforma cada página do PDF em um slide (PPTX) com a página como imagem.",
+      "pdf", icon="presentation", options=[
+          Option("dpi", "Qualidade (DPI)", "int", 150, min=72, max=400),
+          Option("pages", "Páginas", "pages", "", help="Ex: 1-5 (vazio = todas)"),
+      ])
+def pdf_to_pptx(ctx, path, dpi, pages):
+    import io
+
+    from pptx import Presentation
+    from pptx.util import Emu
+
+    with pymupdf.open(path) as doc:
+        if doc.needs_pass:
+            raise ToolError(f"{path.name} está protegido por senha. Use 'Desbloquear PDF' antes.")
+        sel = parse_pages(pages, doc.page_count)
+        prs = Presentation()
+        r = doc[sel[0]].rect
+        prs.slide_width = Emu(int(r.width * 12700))  # 1 pt = 12700 EMU
+        prs.slide_height = Emu(int(r.height * 12700))
+        blank = prs.slide_layouts[6]
+        for k, i in enumerate(sel):
+            ctx.progress(k / len(sel), f"Página {i + 1}")
+            pix = doc[i].get_pixmap(dpi=dpi, alpha=False)
+            slide = prs.slides.add_slide(blank)
+            slide.shapes.add_picture(io.BytesIO(pix.tobytes("png")), 0, 0,
+                                     width=prs.slide_width, height=prs.slide_height)
+    dest = ctx.out(path.stem, ".pptx")
+    prs.save(dest)
+    return [dest]

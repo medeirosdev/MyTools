@@ -36,7 +36,7 @@ CATEGORY_ICONS: dict[str, str] = {
     "media": "film",
 }
 
-IMAGE_EXTS = [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".ico", ".avif"]
+IMAGE_EXTS = [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".ico", ".avif", ".heic", ".heif"]
 VIDEO_EXTS = [".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".wmv", ".flv", ".mpeg", ".mpg", ".3gp"]
 AUDIO_EXTS = [".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac", ".opus", ".wma"]
 
@@ -47,7 +47,13 @@ FILE_TYPES: dict[str, tuple[str, list[str]]] = {
         "Documentos Office",
         [".doc", ".docx", ".odt", ".rtf", ".txt", ".xls", ".xlsx", ".ods", ".csv", ".ppt", ".pptx", ".odp"],
     ),
+    "pdf_image": ("PDF e imagens", [".pdf"] + IMAGE_EXTS),
+    "heic": ("Fotos HEIC", [".heic", ".heif"]),
+    "svg": ("SVG", [".svg"]),
+    "html": ("HTML e texto", [".html", ".htm", ".txt", ".md"]),
+    "ebook": ("E-books", [".epub", ".mobi", ".fb2", ".xps", ".oxps", ".cbz"]),
     "video": ("Vídeos", VIDEO_EXTS),
+    "audio_only": ("Áudio", AUDIO_EXTS),
     "audio": ("Áudio e vídeo", AUDIO_EXTS + VIDEO_EXTS),
 }
 
@@ -112,6 +118,7 @@ class Tool:
     min_files: int = 1
     icon: str = "file"
     hint: str | None = None
+    order: int = 100
     requires: tuple[str, ...] = ()
 
     @property
@@ -137,6 +144,7 @@ def tool(
     min_files: int = 1,
     icon: str = "file",
     hint: str | None = None,
+    order: int = 100,
     requires: Iterable[str] = (),
 ):
     def deco(func):
@@ -151,6 +159,7 @@ def tool(
             options=list(options),
             min_files=min_files,
             icon=icon,
+            order=order,
             hint=hint,
             requires=tuple(requires),
         )
@@ -274,6 +283,10 @@ def run_tool(
 
 def load_all() -> dict[str, Tool]:
     """Import every tool module so they register themselves."""
-    from .core import pdf, image, convert, media  # noqa: F401  (order = display order)
+    from .core import pdf, image, compose, convert, media  # noqa: F401  (order = display order)
 
+    if list(TOOLS) != sorted(TOOLS, key=lambda k: TOOLS[k].order):
+        ordered = sorted(TOOLS.values(), key=lambda t: t.order)  # stable: keeps module order on ties
+        TOOLS.clear()
+        TOOLS.update((t.id, t) for t in ordered)
     return TOOLS

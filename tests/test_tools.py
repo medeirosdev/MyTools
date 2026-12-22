@@ -162,7 +162,7 @@ def test_image_tools(img, tmp_path):
 
 def test_invalid_inputs(img, tmp_path):
     with pytest.raises(ToolError):
-        run("pdf-merge", [img, img], tmp_path)
+        run("pdf-compress", [img], tmp_path)
     with pytest.raises(ToolError):
         run("image-resize", [img], tmp_path, bogus=1)
 

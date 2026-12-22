@@ -4,23 +4,25 @@ Canivete suíço **offline** para PDF, imagens e mídia, com interface gráfica 
 Roda no Linux e no Windows. Nada é enviado para a internet; a única conexão é para baixar
 os modelos de IA (remover fundo) na primeira vez que forem usados.
 
-## Ferramentas (31)
+## Ferramentas (56)
 
-| PDF | Imagem | Converter | Mídia (FFmpeg) |
-|---|---|---|---|
-| Juntar | Redimensionar | Office → PDF (LibreOffice) | Converter vídeo |
-| Dividir | Recortar (seleção na imagem, proporção, auto) | PDF → Word | Comprimir vídeo |
-| Extrair / reordenar páginas | Converter (PNG, JPG, WEBP, AVIF, ICO…) | PDF → Excel (tabelas) | Cortar vídeo ou áudio |
-| Excluir páginas | Comprimir | | Vídeo → GIF |
-| Girar | Girar / espelhar | | Extrair / converter áudio |
-| Recortar margens | Remover metadados (EXIF) | | |
-| Comprimir | **Remover fundo (IA)** | | |
-| Reparar | | | |
-| Proteger (AES-256) / Desbloquear | | | |
-| Marca d'água | | | |
-| Numerar páginas | | | |
-| PDF → imagem / Imagem → PDF | | | |
-| Extrair imagens / texto | | | |
+**PDF (20):** juntar (PDFs e imagens), dividir, extrair/reordenar páginas, excluir páginas, girar,
+recortar margens, comprimir, reparar, proteger (AES-256), desbloquear, marca d'água, numerar páginas,
+PDF → imagem, imagem → PDF, extrair imagens, extrair texto, várias páginas por folha,
+editar metadados, remover páginas em branco, intercalar frente e verso.
+
+**Imagem (17):** juntar imagens (lado a lado, empilhadas, grade/colagem), dividir em partes,
+encaixar em proporção sem cortar, bordas e cantos arredondados, ajustes e filtros, marca d'água,
+imagens → GIF/WEBP animado, extrair quadros de GIF, gerar ícones e favicon, HEIC (iPhone) → JPG,
+redimensionar, recortar (selecionando na imagem), converter (PNG, JPG, WEBP, AVIF, ICO, HEIC…),
+comprimir, girar/espelhar, remover metadados (EXIF), **remover fundo com IA**.
+
+**Converter (7):** Office → PDF (LibreOffice), PDF → Word, PDF → Excel, PDF → PowerPoint,
+SVG → PNG/JPG/PDF, HTML/TXT → PDF, e-book (EPUB, MOBI, FB2, CBZ…) → PDF.
+
+**Mídia (12, via FFmpeg):** juntar vídeos, juntar áudios, converter vídeo, comprimir vídeo,
+cortar vídeo ou áudio, vídeo → GIF, extrair/converter áudio, extrair quadros, girar vídeo,
+mudar velocidade, remover áudio, imagens → vídeo (slideshow).
 
 ## Download
 

@@ -9,13 +9,14 @@ IS_WIN = sys.platform.startswith("win")
 
 datas = [("src/mytools/assets", "mytools/assets")]
 datas += collect_data_files("rembg")
-for pkg in ("rembg", "pdf2docx", "pymupdf", "onnxruntime"):
+datas += collect_data_files("pptx")  # default.pptx template
+for pkg in ("rembg", "pdf2docx", "pymupdf", "onnxruntime", "pillow_heif", "python-pptx"):
     try:
         datas += copy_metadata(pkg)
     except Exception:
         pass
 
-hiddenimports = collect_submodules("rembg") + collect_submodules("mytools")
+hiddenimports = collect_submodules("rembg") + collect_submodules("mytools") + collect_submodules("pillow_heif")
 
 excludes = [
     # alpha matting stack (~180 MB); mytools stubs pymatting when it is missing

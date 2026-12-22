@@ -5,3 +5,5 @@ pillow>=10.1
 rembg[cpu]>=2.0.50
 pdf2docx>=0.5.8
 openpyxl>=3.1
+pillow-heif>=0.16
+python-pptx>=0.6.21

@@ -45,14 +45,19 @@ def _straighten(page: pymupdf.Page) -> None:
 # ------------------------------------------------------------------ organize
 
 @tool("pdf-merge", "Juntar PDF", "pdf",
-      "Combina vários PDFs em um único arquivo, na ordem da lista.",
-      "pdf", mode="combine", min_files=2, icon="merge")
+      "Combina vários PDFs (e imagens, se quiser) em um único arquivo, na ordem da lista.",
+      "pdf_image", mode="combine", min_files=2, icon="merge")
 def merge(ctx, paths):
     out = pymupdf.open()
     for i, p in enumerate(paths):
         ctx.progress(i / len(paths), p.name)
-        with _open(p) as src:
-            out.insert_pdf(src)
+        if p.suffix.lower() == ".pdf":
+            with _open(p) as src:
+                out.insert_pdf(src)
+        else:  # an image becomes a page of its own size
+            data, (w, h) = _image_for_pdf(p)
+            page = out.new_page(width=w * 0.75, height=h * 0.75)
+            page.insert_image(page.rect, stream=data)
     dest = ctx.out(f"{paths[0].stem}_juntado", ".pdf")
     _save(out, dest)
     ctx.log(f"{len(paths)} arquivos, {out.page_count} páginas → {dest.name}")
@@ -474,4 +479,136 @@ def extract_text(ctx, path):
         ctx.log(f"{path.name}: nenhum texto encontrado (o PDF pode ser escaneado; seria preciso OCR).")
     dest = ctx.out(path.stem, ".txt")
     dest.write_text(text, encoding="utf-8")
+    return [dest]
+
+
+# ------------------------------------------------------------------ more
+
+NUP_GRIDS = {"2": (2, 1), "4": (2, 2), "6": (2, 3), "8": (2, 4), "9": (3, 3), "16": (4, 4)}
+
+
+@tool("pdf-nup", "Várias páginas por folha", "pdf",
+      "Coloca 2, 4, 6, 9 ou 16 páginas em cada folha, para imprimir economizando papel.",
+      "pdf", icon="grid-2x2", options=[
+          Option("per_sheet", "Páginas por folha", "choice", "2", choices=[(k, k) for k in NUP_GRIDS]),
+          Option("paper", "Papel", "choice", "a4", choices=[("a4", "A4"), ("letter", "Carta"), ("a3", "A3")]),
+          Option("margin", "Margem (mm)", "float", 5.0, min=0, max=50),
+          Option("frame", "Desenhar contorno nas páginas", "bool", False),
+      ])
+def nup(ctx, path, per_sheet, paper, margin, frame):
+    a, b = NUP_GRIDS[per_sheet]
+    with _open(path) as src:
+        paper_w, paper_h = pymupdf.paper_size(paper)
+        first = src[0].rect
+        m = margin * MM
+        # pick the sheet orientation and grid that make the pages biggest
+        best = None
+        for cols, rows in {(a, b), (b, a)}:
+            for pw, ph in ((paper_w, paper_h), (paper_h, paper_w)):
+                cw, ch = (pw - 2 * m) / cols, (ph - 2 * m) / rows
+                scale = min(cw / first.width, ch / first.height)
+                if best is None or scale > best[0]:
+                    best = (scale, cols, rows, pw, ph, cw, ch)
+        _, cols, rows, pw, ph, cw, ch = best
+        out = pymupdf.open()
+        page = None
+        for i in range(src.page_count):
+            ctx.progress(i / src.page_count)
+            k = i % (cols * rows)
+            if k == 0:
+                page = out.new_page(width=pw, height=ph)
+            r, c = divmod(k, cols)
+            cell = pymupdf.Rect(m + c * cw, m + r * ch, m + (c + 1) * cw, m + (r + 1) * ch)
+            cell = cell + (2, 2, -2, -2)
+            page.show_pdf_page(cell, src, i, keep_proportion=True)
+            if frame:
+                page.draw_rect(cell, color=(0.6, 0.6, 0.6), width=0.5)
+        dest = ctx.out(f"{path.stem}_{per_sheet}por_folha", ".pdf")
+        _save(out, dest)
+    ctx.log(f"{path.name}: {out.page_count} folha(s)")
+    return [dest]
+
+
+@tool("pdf-metadata", "Editar metadados do PDF", "pdf",
+      "Altera título, autor, assunto e palavras-chave, ou apaga todos os metadados.",
+      "pdf", icon="file-cog", options=[
+          Option("title", "Título", "str", "", help="Vazio = manter o atual"),
+          Option("author", "Autor", "str", "", help="Vazio = manter o atual"),
+          Option("subject", "Assunto", "str", "", help="Vazio = manter o atual"),
+          Option("keywords", "Palavras-chave", "str", "", help="Vazio = manter o atual"),
+          Option("clear", "Apagar todos os metadados", "bool", False),
+      ])
+def metadata(ctx, path, title, author, subject, keywords, clear):
+    with _open(path) as doc:
+        meta = {} if clear else dict(doc.metadata or {})
+        for key, value in (("title", title), ("author", author), ("subject", subject), ("keywords", keywords)):
+            if value.strip():
+                meta[key] = value.strip()
+        if clear:
+            doc.del_xml_metadata()
+        doc.set_metadata({k: v for k, v in meta.items() if k in (
+            "title", "author", "subject", "keywords", "creator", "producer", "creationDate", "modDate")})
+        dest = ctx.out(f"{path.stem}_metadados", ".pdf")
+        _save(doc, dest)
+    return [dest]
+
+
+@tool("pdf-remove-blank", "Remover páginas em branco", "pdf",
+      "Detecta e remove páginas vazias (comum em PDFs escaneados).",
+      "pdf", icon="file-minus-2", options=[
+          Option("tolerance", "Tolerância p/ escaneados (% de pixels com conteúdo)", "float", 0.2, min=0, max=20,
+                 help="Para páginas escaneadas: abaixo disso a página é considerada em branco"),
+      ])
+def remove_blank(ctx, path, tolerance):
+    with _open(path) as doc:
+        keep = []
+        for i, page in enumerate(doc):
+            ctx.progress(i / doc.page_count)
+            if _page_has_content(page, tolerance):
+                keep.append(i)
+        removed = doc.page_count - len(keep)
+        if not keep:
+            raise ToolError(f"{path.name}: todas as páginas parecem em branco; nada foi alterado.")
+        doc.select(keep)
+        dest = ctx.out(f"{path.stem}_sem_brancas", ".pdf")
+        _save(doc, dest, garbage=4)
+    ctx.log(f"{path.name}: {removed} página(s) em branco removida(s)")
+    return [dest]
+
+
+def _page_has_content(page: pymupdf.Page, tolerance: float) -> bool:
+    if page.get_text("text").strip():
+        return True
+    if any(d.get("items") for d in page.get_drawings()):
+        return True
+    if not page.get_images():
+        return False
+    # scanned page: count non-white pixels (scanner noise stays under the tolerance)
+    pix = page.get_pixmap(dpi=50, colorspace=pymupdf.csGRAY, alpha=False)
+    samples = pix.samples
+    dark = sum(1 for v in samples if v < 200)
+    return dark / max(1, len(samples)) * 100 > tolerance
+
+
+@tool("pdf-interleave", "Intercalar frente e verso", "pdf",
+      "Junta dois PDFs alternando as páginas (1ª do primeiro, 1ª do segundo…). Ideal para scanner sem duplex.",
+      "pdf", mode="combine", min_files=2, icon="shuffle", options=[
+          Option("reverse_second", "O segundo PDF está em ordem inversa (versos escaneados de trás para frente)",
+                 "bool", True),
+      ])
+def interleave(ctx, paths, reverse_second):
+    if len(paths) != 2:
+        raise ToolError("Adicione exatamente 2 PDFs: frentes e versos.")
+    with _open(paths[0]) as a, _open(paths[1]) as b:
+        out = pymupdf.open()
+        backs = list(range(b.page_count))
+        if reverse_second:
+            backs.reverse()
+        for i in range(max(a.page_count, b.page_count)):
+            if i < a.page_count:
+                out.insert_pdf(a, from_page=i, to_page=i)
+            if i < len(backs):
+                out.insert_pdf(b, from_page=backs[i], to_page=backs[i])
+        dest = ctx.out(f"{paths[0].stem}_intercalado", ".pdf")
+        _save(out, dest)
     return [dest]
