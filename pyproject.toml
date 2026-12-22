@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mytools"
+version = "0.1.0"
+description = "Ferramentas offline para PDF, imagens e mídia (GUI + CLI)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6-Essentials>=6.6",
+    "pymupdf>=1.24.11",
+    "pikepdf>=8",
+    "pillow>=10.1",
+    "rembg[cpu]>=2.0.50",
+    "pdf2docx>=0.5.8",
+    "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pyinstaller>=6.6"]
+
+[project.scripts]
+mytools = "mytools.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+mytools = ["assets/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+filterwarnings = ["ignore:The `fitz` API is deprecated:FutureWarning"]

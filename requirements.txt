@@ -1,0 +1,7 @@
+PySide6-Essentials>=6.6
+pymupdf>=1.24.11
+pikepdf>=8
+pillow>=10.1
+rembg[cpu]>=2.0.50
+pdf2docx>=0.5.8
+openpyxl>=3.1
