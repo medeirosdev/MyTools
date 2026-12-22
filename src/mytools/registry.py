@@ -78,6 +78,11 @@ class Option:
     help: str = ""
     show_if: tuple[str, tuple[Any, ...]] | None = None
 
+    @property
+    def is_px(self) -> bool:
+        """Pixel values; the live preview scales them when it works on a reduced image."""
+        return self.type in ("int", "float") and "(px" in self.label
+
     def coerce(self, value: Any) -> Any:
         if value is None:
             return self.default
@@ -120,6 +125,11 @@ class Tool:
     hint: str | None = None
     order: int = 100
     requires: tuple[str, ...] = ()
+    preview: bool | None = None  # None = by category (PDF and image tools)
+
+    @property
+    def can_preview(self) -> bool:
+        return self.preview if self.preview is not None else self.category in ("pdf", "image")
 
     @property
     def extensions(self) -> list[str]:
@@ -146,6 +156,7 @@ def tool(
     hint: str | None = None,
     order: int = 100,
     requires: Iterable[str] = (),
+    preview: bool | None = None,
 ):
     def deco(func):
         TOOLS[id] = Tool(
@@ -162,6 +173,7 @@ def tool(
             order=order,
             hint=hint,
             requires=tuple(requires),
+            preview=preview,
         )
         return func
 

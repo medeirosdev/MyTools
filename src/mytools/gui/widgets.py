@@ -165,7 +165,7 @@ class FileList(QListWidget):
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.setIconSize(QSize(THUMB, THUMB))
         self.setSpacing(1)
-        self.setMinimumHeight(240)
+        self.setMinimumHeight(110)
         self.model().rowsMoved.connect(lambda *a: self.changed.emit())
 
         from .icons import icon
@@ -421,6 +421,8 @@ class OptionsForm(QWidget):
             w.setCurrentIndex(max(0, w.findData(value)))
         elif isinstance(w, QCheckBox):
             w.setChecked(bool(value))
+        elif isinstance(w, ColorField):
+            w.edit.setText(str(value))
         elif isinstance(w, QLineEdit):
             w.setText(str(value))
 

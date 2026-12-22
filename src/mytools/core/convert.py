@@ -139,7 +139,7 @@ def _cell(value):
 
 @tool("svg-convert", "SVG para PNG / JPG / PDF", "convert",
       "Converte desenhos vetoriais SVG em imagem (na resolução que quiser) ou em PDF.",
-      "svg", icon="shapes", options=[
+      "svg", icon="shapes", preview=True, options=[
           Option("fmt", "Converter para", "choice", "png", choices=[
               ("png", "PNG (fundo transparente)"), ("jpg", "JPG"), ("webp", "WEBP"), ("pdf", "PDF")]),
           Option("width", "Largura (px, 0 = original)", "int", 0, min=0, max=20000, show_if=("fmt", ("png", "jpg", "webp"))),
@@ -182,7 +182,7 @@ def _html_for(path: Path) -> str:
 
 @tool("html-to-pdf", "HTML / TXT para PDF", "convert",
       "Converte páginas HTML salvas, arquivos de texto e Markdown em PDF.",
-      "html", icon="file-code-2", options=[
+      "html", icon="file-code-2", preview=True, options=[
           Option("paper", "Papel", "choice", "a4", choices=[("a4", "A4"), ("letter", "Carta"), ("a5", "A5")]),
           Option("margin", "Margem (mm)", "float", 18.0, min=0, max=60),
       ])
@@ -215,7 +215,7 @@ def html_to_pdf(ctx, path, paper, margin):
 
 @tool("ebook-to-pdf", "E-book para PDF", "convert",
       "Converte EPUB, MOBI, FB2, XPS e CBZ (quadrinhos) em PDF.",
-      "ebook", icon="book-open", options=[
+      "ebook", icon="book-open", preview=True, options=[
           Option("paper", "Tamanho da página", "choice", "a5", choices=[("a5", "A5 (livro)"), ("a4", "A4"), ("letter", "Carta")]),
       ])
 def ebook_to_pdf(ctx, path, paper):

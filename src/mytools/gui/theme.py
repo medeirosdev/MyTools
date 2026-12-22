@@ -120,6 +120,17 @@ QPushButton#Primary {{
 QPushButton#Ghost {{ background: transparent; border: none; color: {MUTED}; padding: 6px 8px; }}
 QPushButton#Ghost:hover {{ color: {TEXT}; background: {SURFACE}; }}
 QPushButton#IconButton {{ padding: 7px; min-width: 20px; }}
+QPushButton#Segment {{
+    background: transparent; border: 1px solid {BORDER_2}; border-radius: 7px; padding: 4px 11px; color: {MUTED};
+    font-size: 9pt;
+}}
+QPushButton#Segment:hover {{ color: {TEXT}; }}
+QPushButton#Segment:checked {{ background: {SURFACE_3}; color: white; border-color: #4a4d58; font-weight: 700; }}
+QPlainTextEdit#PreviewText {{
+    background: {SURFACE_2}; border: 1px solid {BORDER}; border-radius: 10px; padding: 8px;
+    font-family: monospace; font-size: 9pt;
+}}
+QSplitter::handle:vertical {{ height: 10px; background: transparent; }}
 QPushButton#DropButton {{
     background: {SURFACE_3}; border: 1px solid #4a4d58; font-weight: 700; padding: 10px 22px; border-radius: 10px;
 }}

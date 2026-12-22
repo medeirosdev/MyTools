@@ -317,7 +317,7 @@ def watermark(ctx, path, text, fontsize, opacity, angle, color, tile, pages):
             for c in centers:
                 tw = pymupdf.TextWriter(r, opacity=opacity / 100, color=rgb)
                 tw.append(pymupdf.Point(c.x - width / 2, c.y + fontsize * 0.35), text, font=font, fontsize=fontsize)
-                tw.write_text(page, morph=(c, pymupdf.Matrix(-angle)))
+                tw.write_text(page, morph=(c, pymupdf.Matrix(angle)))
         dest = ctx.out(f"{path.stem}_marca", ".pdf")
         _save(doc, dest)
     return [dest]

@@ -167,3 +167,22 @@ def test_media_more(tmp_path, imgs):
     assert not _video_info(mute)[2]
     [show] = run("images-to-video", imgs, tmp_path, seconds=1.0, size="720")
     assert _video_info(show)[:2] == (1280, 720) and 2.5 < _duration(show) < 3.5
+
+
+def test_preview_prepare_scales_pixels(tmp_path):
+    import threading
+
+    from mytools.gui.preview import MAX_SIDE, _prepare
+
+    big = make_img(tmp_path / "big.png", (MAX_SIDE * 2, MAX_SIDE))
+    small = make_img(tmp_path / "small.png", (100, 100))
+    t = TOOLS["image-crop"]
+    opts = {o.name: o.default for o in t.options} | {"left": 400, "width": 1000, "height": 600}
+    inputs, scaled, notes, factor = _prepare(t, [big, small], opts, tmp_path / "w", threading.Event())
+    assert factor == 0.5 and notes
+    assert Image.open(inputs[0]).size == (MAX_SIDE, MAX_SIDE // 2)
+    assert Image.open(inputs[1]).size == (50, 50)  # same factor for every image
+    assert (scaled["left"], scaled["width"], scaled["height"]) == (200, 500, 300)
+    pdf = make_pdf(tmp_path / "long.pdf", 40)
+    inputs, _, notes, factor = _prepare(TOOLS["pdf-rotate"], [pdf], {}, tmp_path / "w2", threading.Event())
+    assert pymupdf.open(inputs[0]).page_count == 30 and factor == 1

@@ -12,7 +12,7 @@ from PySide6.QtGui import QDesktopServices, QIcon, QKeySequence, QPixmap, QShort
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea,
-    QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
+    QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from .. import APP_NAME, __version__
@@ -22,6 +22,7 @@ from ..registry import (
 from ..utils import missing_requirements, resource_path
 from .about import AboutPage
 from .icons import icon, pixmap
+from .preview import PreviewPanel
 from .theme import DANGER, FAINT, MUTED, SUCCESS, stylesheet
 from .widgets import CropDialog, FileList, FlowLayout, OptionsForm
 
@@ -309,7 +310,19 @@ class ToolPage(QWidget):
         self.files.changed.connect(self._update_state)
         self.files.itemSelectionChanged.connect(self._update_state)
         self.files.browse.connect(self._add_files)
-        left.addWidget(self.files, 1)
+        self.preview = PreviewPanel(tool) if tool.can_preview else None
+        if self.preview:
+            self.split = QSplitter(Qt.Vertical)
+            self.split.setChildrenCollapsible(False)
+            self.split.addWidget(self.files)
+            self.split.addWidget(self.preview)
+            self.split.setStretchFactor(0, 1)
+            self.split.setStretchFactor(1, 3)
+            self.preview.hide()
+            self.files.changed.connect(self._schedule_preview)
+            left.addWidget(self.split, 1)
+        else:
+            left.addWidget(self.files, 1)
         bar = QHBoxLayout()
         bar.setSpacing(8)
         self.add_btn = self._button("  Adicionar", "plus", self._add_files)
@@ -345,6 +358,8 @@ class ToolPage(QWidget):
         if tool.options:
             right.addWidget(self._panel_title("OPÇÕES", "sliders-horizontal"))
             self.form = OptionsForm(tool.options)
+            if self.preview:
+                self.form.changed.connect(self._schedule_preview)
             right.addWidget(self.form)
         else:
             hint = QLabel("Esta ferramenta não tem opções: é só adicionar os arquivos e executar.")
@@ -485,6 +500,33 @@ class ToolPage(QWidget):
         lay.addWidget(ic, 0, Qt.AlignTop)
         lay.addWidget(lbl, 1)
         return box
+
+    # ---------------------------------------------------------- preview
+
+    def _schedule_preview(self, *_):
+        if not self.preview:
+            return
+        paths = self.files.paths()
+        if len(paths) < self.tool.min_files:
+            self.preview.hide()
+            return
+        if self.preview.isHidden():
+            self.preview.show()
+            QTimer.singleShot(0, self._size_split)
+        self.preview.request(paths, self.form.values() if self.form else {})
+
+    def _size_split(self):
+        """Give the preview most of the space; the list only what its files need."""
+        h = self.split.height()
+        files_h = min(max(120, 62 * self.files.count() + 20), h // 3)
+        self.split.setSizes([files_h, h - files_h])
+
+    def shutdown(self):
+        if self.preview:
+            self.preview.shutdown()
+        if self.worker and self.worker.isRunning():
+            self.worker.cancel_event.set()
+            self.worker.wait(5000)
 
     # ---------------------------------------------------------- actions
 
@@ -790,6 +832,7 @@ class MainWindow(QMainWindow):
 
     def _drop_page(self):
         if self.page and self.stack.currentWidget() is not self.page:
+            self.page.shutdown()
             self.stack.removeWidget(self.page)
             self.page.deleteLater()
             self.page = None
@@ -800,8 +843,8 @@ class MainWindow(QMainWindow):
             if ans != QMessageBox.Yes:
                 e.ignore()
                 return
-            self.page.worker.cancel_event.set()
-            self.page.worker.wait(5000)
+        if self.page:
+            self.page.shutdown()
         e.accept()
 
 
